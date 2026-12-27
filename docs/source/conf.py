@@ -9,7 +9,7 @@
 project = 'tattler'
 copyright = '2023 - 2026, tattler.dev'
 author = 'Michele Mazzucchi, keencons.com'
-release = '4.0.1'
+release = '4.0.2'
 
 language = 'en'
 

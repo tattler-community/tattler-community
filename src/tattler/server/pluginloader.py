@@ -261,13 +261,19 @@ def register_plugin_class(baseclass: type) -> None:
 
 
 def plugin_category(symbolname: str, symbolclass: type) -> Optional[str]:
-    """Return whether a symbol is a valid plugin."""
+    """Return the plugin category of a class, or None if the class is not a plugin.
+
+    :param symbolname:      Name the class is exposed as by its module.
+    :param symbolclass:     Class to categorize.
+
+    :return:                Category of the plugin (e.g. 'context'), or None if the class is not a plugin."""
     if symbolclass in _plugin_classes + [TattlerPlugin]:
+        log.debug("Ignoring class %s (%s): it is a plugin base class, not a plugin", symbolname, symbolclass)
         return None
     for pclass in _plugin_classes:
         if issubclass(symbolclass, pclass):
-            log.debug("Ignoring Symbol '%s' (%s) as it does not inherit from %s", symbolname, symbolclass, ContextTattlerPlugin)
             return pclass.plugin_category
+    log.debug("Ignoring class %s (%s): it does not inherit from any plugin base class", symbolname, symbolclass)
     return None
 
 
@@ -356,18 +362,17 @@ def load_plugins(candidate_modules: Mapping[str, Any]) -> Mapping[str, Mapping[s
     # sort classes by name, so the order of initialization and execution are deterministic and externally-controllable
     for classname, modname, processor_candidate in sorted(candidate_classes.values(), key=lambda x: x[0]):
         pclass = plugin_category(classname, processor_candidate)
-        if pclass is None:
-            log.debug("Ignoring class %s (%s) from module %s which is not a subclass of %s", classname, processor_candidate, modname, TattlerPlugin)
-        else:
+        if pclass is not None:
             if not check_sanity(classname, modname, processor_candidate):
                 log.warning("Candidate plug-in class '%s' (%s) from module %s failed sanity check. Will not load it.", classname, processor_candidate, modname)
                 continue
-            log.info("Loading plugin %s (%s) from module %s", classname, processor_candidate, modname)
+            log.info("Loading %s plugin %s (%s) from module %s", pclass, classname, processor_candidate, modname)
             assert classname not in enabled_processor_classes.get(pclass, {}), f"Plugin class name collision: '{classname}' (in module '{modname}') is declared by multiple plugin modules."
             try:
                 cand = processor_candidate()
                 cand.setup()
                 enabled_processor_classes.setdefault(pclass, {})[classname] = cand
+                log.info("Plugin %s (in %s) enabled", classname, modname)
             except PluginNotConfigured as err:
                 log.info("Plugin %s (in %s) is not configured, so not enabling it: %s", classname, modname, err)
                 loaded_plugin_errors.setdefault(pclass, {})[classname] = (processor_candidate, str(err))

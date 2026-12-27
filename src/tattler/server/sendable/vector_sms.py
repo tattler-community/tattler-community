@@ -16,6 +16,13 @@ log = logging.getLogger(__name__)
 
 SenderKind = Literal['number', 'name']
 
+GSM7_BASIC_CHARS = ('@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?'
+                    '¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà')
+# excludes the backslash, which gateways drop from 7-bit messages
+GSM7_EXTENSION_CHARS = '\f^{}[~]|€'
+GSM7_CHARSET = frozenset(GSM7_BASIC_CHARS + GSM7_EXTENSION_CHARS)
+assert len(GSM7_BASIC_CHARS) == 127 and len(GSM7_CHARSET) == 136, "GSM 03.38 alphabet is malformed"
+
 
 def sender_kind(sender: str) -> Optional[SenderKind]:
     """Classify an SMS sender ID, so that every backend treats it the same way.
@@ -29,6 +36,17 @@ def sender_kind(sender: str) -> Optional[SenderKind]:
     if re.fullmatch(r'[A-Za-z0-9]{1,11}', sender) and re.search(r'[A-Za-z]', sender):
         return 'name'
     return None
+
+
+def is_gsm7(text: str) -> bool:
+    """Tell whether a text can be sent as a standard 7-bit SMS, so that every backend encodes it the same way.
+
+    :param text:    Content of the message, e.g. 'Glückwunsch!' or 'Děkujeme 🎉'.
+
+    :return:        Whether every character is in the GSM 03.38 default alphabet or its extension table, except
+                    for the backslash which gateways fail to deliver in 7-bit messages;
+                    if not, the message requires unicode encoding to be delivered intact."""
+    return GSM7_CHARSET.issuperset(text)
 
 
 class SMSSendable(TextSendable):
