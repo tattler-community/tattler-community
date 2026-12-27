@@ -10,7 +10,7 @@ SMS templates
 +------------------------+---------------------------------------------------------------------------------+
 | Content type           | Plain text with some accented characters.                                       |
 +------------------------+---------------------------------------------------------------------------------+
-| Maximum content length | Multiples of 160 characters if ASCII; 70 if any unicode character.              |
+| Maximum content length | Multiples of 160 characters if all in GSM 03.38; 70 if any other character.     |
 +------------------------+---------------------------------------------------------------------------------+
 | Emojis                 | Yes, but they shorten the message length to 70 characters.                      |
 +------------------------+---------------------------------------------------------------------------------+

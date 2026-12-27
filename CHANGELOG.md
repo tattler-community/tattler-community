@@ -1,3 +1,9 @@
+# 4.0.2 -- 2026-12-17
+
+- Report BulkGate's own reason when it rejects an SMS, e.g. `Unknown identity / unauthorized` for a wrong `TATTLER_BULKGATE_TOKEN` or `Invalid phone number`. Previously tattler only logged a generic `HTTP Error 401: Unauthorized`
+- Send SMS via BulkGate as 7-bit when the content fits the GSM 03.38 alphabet, e.g. `ä ö ü ß €`, keeping 160 characters per part. Previously any non-ASCII character forced unicode, i.e. 70
+- Send SMS containing a backslash via BulkGate as unicode, because it drops backslashes from 7-bit messages
+
 # 4.0.1 -- 2026-11-21
 
 - Fix SMS delivery via BulkGate with a text sender like `Acme`: tattler requested it as a verified own number, and now requests it as a text sender

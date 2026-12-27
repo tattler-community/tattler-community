@@ -10,12 +10,13 @@ import json
 import logging
 import os
 import re
+import urllib.error
 import urllib.request
 from typing import Iterable, Mapping, Optional, Tuple
 
 from tattler.server.sendable import vector_sendable
 from tattler.server.sendable.delivery_backend import DeliveryBackend, SendResult
-from tattler.server.sendable.vector_sms import sender_kind
+from tattler.server.sendable.vector_sms import is_gsm7, sender_kind
 
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'info').upper())
 log = logging.getLogger(__name__)
@@ -67,6 +68,19 @@ class BulkGateBackend(DeliveryBackend):
                 return {'sender_id': 'gText', 'sender_id_value': sender}
         raise ValueError(f"Sender '{sender}' is neither a number in international format nor an alphanumeric name of up to 11 characters.")
 
+    @staticmethod
+    def error_reason(err: urllib.error.HTTPError) -> str:
+        """Return the reason the provider gave for failing a request.
+
+        :param err:         Error raised for the failed request.
+
+        :return:            Reason reported by the provider if it gave one, else the raw response content."""
+        content = err.read().decode(errors='replace')
+        try:
+            return str(json.loads(content)['error'])
+        except (ValueError, KeyError, TypeError):
+            return content
+
     def send(self, recipients: Iterable[str], body: str, sender: Optional[str]=None, priority: Optional[int]=None) -> SendResult:
         # the Simple Transactional API takes one recipient per call
         app_id, app_token = self.get_auth()
@@ -78,14 +92,17 @@ class BulkGateBackend(DeliveryBackend):
                 'application_token': app_token,
                 'number': rcpt.lstrip('+'),
                 'text': body,
-                'unicode': '0' if body.isascii() else '1',
+                'unicode': '0' if is_gsm7(body) else '1',
                 **sender_params,
             }
             req = urllib.request.Request(self.api_url, data=json.dumps(params).encode(),
                                          headers={'Content-Type': 'application/json'}, method='POST')
             log.debug("Sending SMS to '%s' via %s", rcpt, self.api_url)
-            with urllib.request.urlopen(req, timeout=self.timeout_s) as f:
-                res = json.loads(f.read().decode())
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_s) as f:
+                    res = json.loads(f.read().decode())
+            except urllib.error.HTTPError as err:
+                raise ValueError(f"BulkGate rejected message to '{rcpt}' with HTTP {err.code}: {self.error_reason(err)}") from err
             if 'data' not in res:
                 raise ValueError(f"BulkGate rejected message to '{rcpt}': {res.get('error', res)}")
             msgids[rcpt] = res['data']['sms_id']

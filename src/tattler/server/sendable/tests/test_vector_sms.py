@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from tattler.server.sendable import vector_sms              # for patching
-from tattler.server.sendable.vector_sms import SMSSendable, sender_kind
+from tattler.server.sendable.vector_sms import SMSSendable, is_gsm7, sender_kind
 
 tbase_originalnaming_path = Path(__file__).parent / 'fixtures' / 'templates_originalnaming'
 
@@ -80,6 +80,16 @@ class TestVectorSMS(unittest.TestCase):
         }
         for sender, want_kind in want_kinds.items():
             self.assertEqual(sender_kind(sender), want_kind, msg=sender)
+
+    def test_is_gsm7(self):
+        """is_gsm7() holds iff every character belongs to the 7-bit SMS alphabet or its extension table"""
+        want_gsm7 = {
+            '': True, 'Hello, world!': True, 'Glückwunsch! Schöne Grüße': True, 'Ça coûte 5€ [net]': False,
+            'Ça va? 5€ [net] {x} ~^|': True, 'C:\\path': False, 'ΔΦΓΛΩΠΨΣΘΞ @£$¥ ¡¿': True, 'line1\nline2\r': True,
+            'Děkujeme': False, 'Olá': False, 'Привет': False, 'hi 🎉': False, 'tab\there': False, 'a\u0308': False,
+        }
+        for text, want in want_gsm7.items():
+            self.assertEqual(is_gsm7(text), want, msg=text)
 
     def test_validate_configuration_accepts_valid_senders(self):
         """validate_configuration() accepts numbers, names and lists mixing them as sender setting"""
